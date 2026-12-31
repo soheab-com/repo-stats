@@ -76,15 +76,18 @@ class Accounts:
     async def owner_of(self, pair: Pair) -> User:
         return await GitHub(self._client, AccountToken(self._client, self._app, pair, _forget)).user()
 
-    async def sign_in(self, user: User, pair: Pair) -> None:
+    async def sign_in(self, user: User, pair: Pair) -> bool:
+        """Returns whether this is someone new."""
+        new = not await self.store.has_account(user.id)
         row = await self.store.save_account(user.id, user.login, pair, Following(owners=[user.login]))
         account = self._running.get(user.id)
         if account is None:
             await self._run(row, 0)
-            return
+            return new
         account.login = user.login
         await account.token.replace(pair)
         account.collector.start_over()
+        return new
 
     async def delete(self, account: Account) -> None:
         """Forget someone, and take this app out of their GitHub account."""

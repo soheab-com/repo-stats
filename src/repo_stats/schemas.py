@@ -187,3 +187,8 @@ class Visitor(Struct, frozen=True, kw_only=True):
     admin: bool
     ready: bool
     """Whether the GitHub App is filled in, so people can sign in."""
+
+
+class LogsView(Struct, frozen=True):
+    on: bool
+    problem: str | None

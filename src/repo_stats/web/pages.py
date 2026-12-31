@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
-from litestar import get
+from litestar import Request, get
 from litestar.datastructures import ResponseHeader
+from litestar.di import NamedDependency
 from litestar.response import File
+
+from ..logs import Logs
 
 STATIC = Path(__file__).resolve().parents[3] / "static"
 
@@ -26,5 +30,6 @@ async def service_worker() -> File:
 
 
 @get("/", response_headers=[CSP])
-async def index() -> File:
+async def index(request: Request[Any, Any, Any], logs: NamedDependency[Logs]) -> File:
+    logs.visit(request, request.user and request.user.id)
     return page("index.html")

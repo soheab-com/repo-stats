@@ -33,6 +33,7 @@ class Fake:
         self.codes: dict[str, str] = {}
         self.revoked: list[str] = []
         self.renewed = 0
+        self.messages: list[dict[str, Any]] = []
         self.traffic_only = False
         """Whether the app has no permissions besides Administration."""
 
@@ -75,6 +76,14 @@ async def token(request: Request[Any, Any, Any]) -> dict[str, Any]:
         return {"error": "incorrect_client_credentials"}
     login = fake.codes.pop(form["code"], None)
     return pair(login) if login and form["code_verifier"] else {"error": "bad_verification_code"}
+
+
+@post("/api/webhooks/{id:int}/{key:str}", status_code=204)
+async def webhook(id: FromPath[int], key: FromPath[str], request: Request[Any, Any, Any]) -> None:
+    """Not GitHub but Discord."""
+    if key != "right":
+        raise HTTPException(status_code=404)
+    fake.messages += (await request.json())["embeds"]
 
 
 @get("/apps/{slug:str}")
@@ -233,6 +242,7 @@ app = Litestar(
         graphql,
         revoke,
         become,
+        webhook,
     ],
     openapi_config=None,
     logging_config=None,

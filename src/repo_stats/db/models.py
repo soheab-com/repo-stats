@@ -50,6 +50,16 @@ class AppRow(Base):
     """Encrypted, see Store."""
 
 
+class WebhookRow(Base):
+    """Where logs go. There is one row at most."""
+
+    __tablename__ = "webhook"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    url: Mapped[bytes] = mapped_column(LargeBinary)
+    """Encrypted, because anyone who has it can post."""
+
+
 class AccountRow(Base):
     __tablename__ = "account"
 

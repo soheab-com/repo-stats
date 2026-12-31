@@ -1,5 +1,6 @@
 /* How the site is doing. */
 import { appForm } from './app-form.js';
+import { logsForm } from './logs-form.js';
 import { bars, columns, table } from './charts.js';
 import { $, ago, api, compact, dayLabel, days, el, num } from './dom.js';
 
@@ -37,3 +38,4 @@ addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() =>
 setInterval(() => { if (!document.hidden && !document.activeElement?.closest('main')) load(); }, 60000);
 load();
 appForm($('app')).catch(error => { $('app').textContent = error.message; });
+logsForm($('logs')).catch(error => { $('logs').textContent = error.message; });

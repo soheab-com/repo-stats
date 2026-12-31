@@ -15,6 +15,7 @@ from msgspec import structs
 
 from ..db.overview import overview
 from ..github.registration import Registration
+from ..logs import Logs
 from ..schemas import AdminView, Visitor
 from ..tracking.accounts import Accounts
 from .auth import is_admin
@@ -39,7 +40,8 @@ class AdminController(Controller):
     guards = [admins_only]  # noqa: RUF012
 
     @get("/admin", response_headers=[CSP])
-    async def admin_page(self) -> File:
+    async def admin_page(self, request: Request[Any, Any, Any], logs: NamedDependency[Logs]) -> File:
+        logs.visit(request, request.user and request.user.id)
         return page("admin.html")
 
     @get("/api/admin")

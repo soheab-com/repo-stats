@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from ..github.tokens import Pair
 from ..schemas import Count, Following, Repo, RepoStats
-from .models import AccountRow, AppRow, Base, CommitRow, DownloadRow, RepoRow, SessionRow, TrafficRow
+from .models import AccountRow, AppRow, Base, CommitRow, DownloadRow, RepoRow, SessionRow, TrafficRow, WebhookRow
 
 SESSION_LENGTH = timedelta(days=60)
 
@@ -63,6 +63,24 @@ class Store:
             await db.execute(
                 new.on_conflict_do_update(index_elements=[AppRow.id], set_={"details": new.excluded.details})
             )
+
+    async def saved_webhook(self) -> str | None:
+        async with self.sessions() as db:
+            url = await db.scalar(select(WebhookRow.url))
+        try:
+            return self._fernet.decrypt(url).decode() if url else None
+        except InvalidToken:  # The secret key has changed.
+            return None
+
+    async def save_webhook(self, url: str | None) -> None:
+        async with self.sessions.begin() as db:
+            await db.execute(delete(WebhookRow))
+            if url:
+                db.add(WebhookRow(id=1, url=self._fernet.encrypt(url.encode())))
+
+    async def has_account(self, id: int) -> bool:
+        async with self.sessions() as db:
+            return await db.get(AccountRow, id) is not None
 
     async def accounts(self) -> list[AccountRow]:
         async with self.sessions() as db:

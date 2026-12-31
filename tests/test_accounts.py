@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import AsyncGenerator
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -52,8 +53,9 @@ async def site() -> AsyncGenerator[Client]:
 
 
 @pytest.fixture
-async def new_site() -> AsyncGenerator[Client]:
+async def new_site(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Client]:
     """One where nobody has filled in the GitHub App yet."""
+    monkeypatch.setattr("repo_stats.logs.PAUSE", 0.05)
     app = GitHubApp(api_url="http://github", web_url="http://github")
     async for client in start(structs.replace(SETTINGS, github=app, admin_key=KEY)):
         yield client
@@ -210,3 +212,34 @@ async def test_private_repositories_work_with_traffic_only(site: Client, monkeyp
     assert found["ada/diary"]["info"]["issues"] == 4
     assert not found["ada/diary"]["commits"]
     assert (await site.get("/api/stats")).json()["error"] is None
+
+
+async def test_logs(new_site: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    site, hook = new_site, "https://discord.com/api/webhooks/1/"
+    admin = {"X-Admin-Key": KEY}
+    await site.get("/", headers={"User-Agent": "Firefox"})
+    admin["X-CSRFToken"] = site.cookies.get("repo_stats_csrf") or ""
+    assert (await site.put("/api/admin/logs", json={"url": hook + "right"})).status_code in (403, 404)
+    assert (await site.put("/api/admin/logs", json={"url": "https://example.com/"}, headers=admin)).status_code == 400
+    assert "doesn't know" in (await site.put("/api/admin/logs", json={"url": hook + "x"}, headers=admin)).text
+    saved = await site.put("/api/admin/logs", json={"url": hook + "right"}, headers=admin)
+    assert saved.json() == {"on": True, "problem": None}
+
+    fake.messages.clear()
+    came = {"User-Agent": "Firefox", "Referer": "https://news.example/post", "CF-IPCountry": "NL"}
+    for headers in (came, came, {"User-Agent": "Googlebot"}, came | {"X-Offline-Copy": "1"}):
+        await site.get("/", headers=headers)
+    await site.get("/wp-login.php?token=private")
+    monkeypatch.setattr("repo_stats.logs.SUMMARY", timedelta())
+    for _ in range(40):
+        if fake.messages:
+            break
+        await asyncio.sleep(0.05)
+    [visits] = fake.messages
+    assert visits["title"] == "2 page views by 1 person"
+    fields = {field["name"]: field["value"] for field in visits["fields"]}
+    assert fields["Pages"] == "`testserver.local/`: 2"
+    assert fields["Came from"] == "`news.example/post`: 2"
+    assert fields["Not found"] == "`testserver.local/wp-login.php`: 1"
+    assert "private" not in str(visits)
+    assert "127.0.0.1" not in str(visits)

@@ -25,6 +25,7 @@ from ..db.store import SESSION_LENGTH
 from ..errors import GitHubError
 from ..github.registration import Registration
 from ..github.tokens import ask_for_pair
+from ..logs import GREEN, Logs
 from ..settings import Settings
 from ..tracking.accounts import Account, Accounts
 
@@ -116,6 +117,7 @@ class AuthController(Controller):
         settings: NamedDependency[Settings],
         registration: NamedDependency[Registration],
         accounts: NamedDependency[Accounts],
+        logs: NamedDependency[Logs],
         http: NamedDependency[httpx.AsyncClient],
         started: Annotated[str, CookieParameter(name=ATTEMPT)] = "",
         returned: Annotated[str, QueryParameter(name="state")] = "",
@@ -133,10 +135,15 @@ class AuthController(Controller):
             user = await accounts.owner_of(pair)
         except GitHubError as exc:
             log.warning("Sign-in failed: %s", exc)
+            logs.failure("A sign-in failed", str(exc))
             return home(settings, "failed")
         if settings.allowed and user.login.lower() not in {name.lower() for name in settings.allowed}:
+            logs.event(f"{user.login} tried to sign in", "They aren't on the list of people who may.")
             return home(settings, "closed")
-        await accounts.sign_in(user, pair)
+        if await accounts.sign_in(user, pair):
+            logs.event(f"{user.login} joined", f"https://github.com/{user.login}", GREEN)
+        else:
+            logs.event(f"{user.login} signed in")
         secret = await accounts.store.start_session(user.id)
         return home(settings, None, make_cookie(settings, SESSION, secret, int(SESSION_LENGTH.total_seconds())))
 

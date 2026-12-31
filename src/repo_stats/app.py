@@ -11,19 +11,22 @@ from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.config.csrf import CSRFConfig
 from litestar.datastructures import CacheControlHeader, ResponseHeader
 from litestar.di import Provide
+from litestar.exceptions import HTTPException, NotFoundException
 from litestar.middleware import DefineMiddleware
 from litestar.static_files import create_static_files_router  # pyright: ignore[reportUnknownVariableType]
+from litestar.types import Scope
 
 from .db.store import Store
 from .errors import GitHubError, NotUsable
 from .github.registration import Registration
+from .logs import Logs, plain
 from .settings import Settings
 from .tracking.accounts import Accounts
 from .web.admin import AdminController, visitor
 from .web.auth import AuthController, SessionMiddleware, provide_account
 from .web.following import FollowingController, delete_account
 from .web.pages import STATIC, index, service_worker
-from .web.setup import AppController
+from .web.setup import AppController, LogsController
 from .web.stats import StatsController
 
 
@@ -33,6 +36,20 @@ def github_error(_: Request[Any, Any, Any], exc: GitHubError) -> Response[dict[s
 
 def not_usable(_: Request[Any, Any, Any], exc: NotUsable) -> Response[dict[str, str]]:
     return Response({"detail": str(exc)}, status_code=400)
+
+
+def not_found(request: Request[Any, Any, Any], exc: NotFoundException) -> Response[Any]:
+    path: str = request.scope["path"]
+    if request.method == "GET" and not path.startswith("/api/"):
+        request.app.state.logs.visit(request, found=False)
+    return Response({"status_code": 404, "detail": exc.detail}, status_code=404)
+
+
+async def report(exc: Exception, scope: Scope) -> None:
+    """Send errors that nobody planned for to the logs."""
+    if scope["type"] == "http" and not isinstance(exc, HTTPException | GitHubError | NotUsable):
+        name = f"{type(exc).__name__} in {scope['method']} {plain(scope['path'])}"
+        scope["app"].state.logs.failure("Something broke", f"`{name}`. The details are in the server's log.")
 
 
 def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> Litestar:
@@ -57,11 +74,14 @@ def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = 
             accounts = Accounts(lambda: registration.app, store, http, channels)
             app.state.accounts, app.state.http, app.state.settings = accounts, http, settings
             app.state.registration = registration
+            app.state.logs = logs = Logs(settings, store, http)
+            await logs.start()
             await accounts.start()
             try:
                 yield
             finally:
                 await accounts.stop()
+                await logs.stop()
                 await store.close()
 
     app = Litestar(
@@ -73,6 +93,7 @@ def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = 
             FollowingController,
             AdminController,
             AppController,
+            LogsController,
             visitor,
             delete_account,
             create_static_files_router(
@@ -95,15 +116,17 @@ def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = 
             "account": Provide(provide_account),
             "accounts": Provide(lambda: app.state.accounts, sync_to_thread=False),
             "http": Provide(lambda: app.state.http, sync_to_thread=False),
+            "logs": Provide(lambda: app.state.logs, sync_to_thread=False),
             "registration": Provide(lambda: app.state.registration, sync_to_thread=False),
             "settings": Provide(lambda: settings, sync_to_thread=False),
         },
-        exception_handlers={GitHubError: github_error, NotUsable: not_usable},
+        exception_handlers={GitHubError: github_error, NotUsable: not_usable, NotFoundException: not_found},
         response_headers=[
             ResponseHeader(name="Cache-Control", value="no-cache"),
             ResponseHeader(name="Referrer-Policy", value="same-origin"),
             ResponseHeader(name="X-Content-Type-Options", value="nosniff"),
         ],
+        after_exception=[report],
         openapi_config=None,
         logging_config=None,
     )

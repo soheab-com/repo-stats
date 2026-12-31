@@ -13,6 +13,7 @@ from litestar.params import FromQuery, JSONBody, QueryParameter
 from msgspec import UNSET, Meta, Struct, UnsetType, structs
 
 from ..github.registration import Registration
+from ..logs import Logs
 from ..schemas import Candidate, FollowingView, KnownRepo
 from ..settings import GitHubApp
 from ..tracking.accounts import Account, Accounts
@@ -181,6 +182,10 @@ def add_to(items: list[str], new: str, limit: int, what: str) -> list[str]:
 
 
 @delete("/api/account", status_code=204, guards=[signed_in])
-async def delete_account(account: NamedDependency[Account], accounts: NamedDependency[Accounts]) -> None:
+async def delete_account(
+    account: NamedDependency[Account], accounts: NamedDependency[Accounts], logs: NamedDependency[Logs]
+) -> None:
     """Forget someone: numbers, choices, sessions and token."""
     await accounts.delete(account)
+    # Without a name, because they asked to be forgotten.
+    logs.event("Someone deleted their account")

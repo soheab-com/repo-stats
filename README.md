@@ -100,9 +100,15 @@ reverse_proxy 127.0.0.1:8808 {
 
 It shows how many people there are, when they joined and were last around, which public repositories are followed most, totals over all accounts, and the size of the database. Private repositories are counted but not named, and nobody's own traffic is shown.
 
+## Logs
+
+On the admin page you can fill in a Discord webhook. It then gets a message when someone joins, signs in or deletes their account, when the GitHub App changes, and when something breaks. Visits come as one summary every 10 minutes, with the pages by their full address, where people came from, countries and browsers. Countries need Cloudflare in front of the site.
+
 ## Privacy
 
-For each person it saves their GitHub ID and name, an encrypted token, and the numbers of what they follow. "Delete my account" in the settings removes all of that and takes back the app's access. There are no analytics and nothing loads from other sites.
+For each person it saves their GitHub ID and name, an encrypted token, and the numbers of what they follow. "Delete my account" in the settings removes all of that and takes back the app's access. Nothing loads from other sites.
+
+If you turn on logs, visits are counted by page, country, browser and referring page. IP addresses are only used to tell visitors apart within a summary, and aren't saved or sent.
 
 ## Working on it
 

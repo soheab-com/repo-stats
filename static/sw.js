@@ -3,7 +3,7 @@ const CACHE = 'repo-stats', home = new URL('./', self.registration.scope).href;
 
 self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then(cache => cache.add(home)));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.add(new Request(home, { headers: { 'X-Offline-Copy': '1' } }))));
 });
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
