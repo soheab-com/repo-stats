@@ -3,50 +3,121 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="description" content="GitHub only keeps 14 days of traffic. Repo stats saves it every day, with charts for views, clones, stars and downloads.">
+<meta name="theme-color" content="#f9f9f9">
+<script src="static/theme.js"></script>
 <title>Repo stats</title>
 <link rel="icon" href="static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="static/icon-apple.png">
+<meta name="apple-mobile-web-app-title" content="Repo stats">
 <link rel="stylesheet" href="static/style.css">
-<script type="module" src="static/app.js"></script>
+<script type="module" src="static/main.js"></script>
 </head>
 <body>
+<a class="skip" href="#content">Skip to the content</a>
 <header class="top">
   <h1>Repo stats</h1>
-  <button id="refresh" type="button" class="status" title="Fetch everything from GitHub now">
-    <span class="dot" id="dot"></span><span id="status" role="status">Connecting</span>
-  </button>
+  <div class="top-end">
+    <button id="refresh" type="button" class="status" title="Fetch everything from GitHub now" hidden>
+      <span class="dot" id="dot" aria-hidden="true"></span><span id="status">Connecting</span>
+    </button>
+    <a id="admin-link" class="plain" href="admin" hidden>Admin</a>
+    <button id="open-settings" type="button" class="plain" aria-haspopup="dialog" hidden>Settings</button>
+    <button id="theme" type="button" class="plain icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12h2.5M19 12h2.5M5.3 5.3l1.75 1.75M16.95 16.95l1.75 1.75M18.7 5.3l-1.75 1.75M7.05 16.95l-1.75 1.75"/></g></svg></button>
+  </div>
 </header>
-<p id="error" class="error" hidden></p>
-<main id="main" hidden>
+<main id="content" tabindex="-1">
+<p id="error" class="error" role="alert" hidden></p>
+<div id="landing" hidden>
+  <section class="hero">
+    <h2>GitHub forgets your traffic after 14 days. This remembers it.</h2>
+    <p>See who visits your repositories, where they come from, and how your stars, clones and downloads change over time. Sign in, pick your repositories, and the numbers are saved every day from then on.</p>
+    <p id="problem" class="error" role="alert" hidden></p>
+    <div class="row wrap">
+      <a class="button main" href="auth/sign-in">Sign in with GitHub</a>
+      <a class="button" href="#demo">Look around with sample numbers</a>
+    </div>
+  </section>
+  <div class="grid">
+    <section class="card"><h2>What it can read</h2>
+      <p>Access is read-only, and you choose the repositories on GitHub. It asks for “Administration” because that's where GitHub put traffic numbers. For private repositories it also needs “Contents”, “Issues” and “Pull requests”, to count commits, downloads and what's open. “Contents” covers code too, but this site never opens your files.</p></section>
+    <section class="card"><h2>What it keeps</h2>
+      <p>Your GitHub name, an encrypted access token, and the numbers of the repositories you follow. Only you see your numbers. Whoever runs this site can see your name, how many repositories you follow, and how many people follow each public repository. “Delete my account” in Settings removes everything.</p></section>
+  </div>
+</div>
+<p id="demo-note" class="card note" hidden>These are made-up numbers. <a href="auth/sign-in">Sign in with GitHub</a> to see your own, or <a href="#">go back</a>.</p>
+<p id="access-note" class="card note" hidden>Views and clones are missing because this app can't read them yet. <a id="access-link" href="#">Choose repositories on GitHub</a></p>
+<div id="empty" class="card" hidden>
+  <h2>No repositories yet</h2>
+  <p class="sub" id="empty-text"></p>
+</div>
+<div id="main" hidden>
   <div class="filters">
     <div class="segments" id="ranges" role="group" aria-label="Period"></div>
-    <div class="chips" id="chips" role="group" aria-label="Repositories"></div>
+    <div class="chips" id="chips" role="group" aria-label="Repositories in the charts"></div>
   </div>
-  <section class="tiles" id="tiles" aria-label="Totals"></section>
-  <section class="card">
-    <div class="card-head">
-      <div><h2 id="main-title"></h2><p class="sub" id="main-sub"></p></div>
-      <button type="button" class="plain" id="table-toggle" aria-pressed="false">Show table</button>
-    </div>
+  <div class="tiles" id="tiles" role="group" aria-label="Totals. Pick one to see it in the chart"></div>
+  <section class="card" aria-labelledby="main-title">
+    <div class="card-head"><div><h2 id="main-title"></h2><p class="sub" id="main-sub"></p></div><button type="button" class="plain" data-table="main" aria-describedby="main-title" hidden></button></div>
     <div id="main-chart"></div>
   </section>
   <div class="grid">
-    <section class="card"><h2>Total stars</h2><p class="sub">Running total for the repositories with their own color</p><div id="stars-chart"></div></section>
-    <section class="card"><h2>Where visitors come from</h2><p class="sub">Views in GitHub's last 14 days</p><div id="referrers"></div></section>
-    <section class="card"><h2>Most viewed pages</h2><p class="sub">Views in GitHub's last 14 days</p><div id="paths"></div></section>
-    <section class="card"><h2>Release downloads</h2><p class="sub">All time, by release</p><div id="releases"></div></section>
-  </div>
-  <section class="card"><h2>Commit calendar</h2><p class="sub">Commits on the default branch, last 12 months</p><div id="calendar" class="scroll"></div></section>
-  <section class="card">
-    <div class="card-head"><div><h2>Repositories</h2><p class="sub">Pick one to see only its numbers</p></div>
-      <button type="button" class="plain" id="all-toggle" aria-pressed="false"></button></div>
-    <div class="scroll"><table id="repos"></table></div>
+  <section class="card" aria-labelledby="stars-title">
+    <div class="card-head"><div><h2 id="stars-title">Total stars</h2><p class="sub" id="stars-sub">Running total for the repositories with their own color</p></div><button type="button" class="plain" data-table="stars" aria-describedby="stars-title" hidden></button></div>
+    <div id="stars-chart"></div>
   </section>
-  <section class="card"><h2>Latest</h2><p class="sub">New stars, forks and releases</p><ul id="latest" class="latest"></ul></section>
-  <footer>Days are in UTC. GitHub publishes views and clones about a day late and only keeps 14 days, so this page saves them. Clones include bots and CI. Visitors are counted per day, so someone who comes back on another day counts again.</footer>
+  <section class="card" aria-labelledby="referrers-title">
+    <div class="card-head"><div><h2 id="referrers-title">Where visitors come from</h2><p class="sub" id="referrers-sub">Views in GitHub's last 14 days</p></div></div>
+    <div id="referrers"></div>
+  </section>
+  <section class="card" aria-labelledby="paths-title">
+    <div class="card-head"><div><h2 id="paths-title">Most viewed pages</h2><p class="sub" id="paths-sub">Views in GitHub's last 14 days</p></div></div>
+    <div id="paths"></div>
+  </section>
+  <section class="card" aria-labelledby="releases-title">
+    <div class="card-head"><div><h2 id="releases-title">Release downloads</h2><p class="sub" id="releases-sub">All time, by release</p></div></div>
+    <div id="releases"></div>
+  </section>
+  </div>
+  <section class="card" aria-labelledby="calendar-title">
+    <div class="card-head"><div><h2 id="calendar-title">Commit calendar</h2><p class="sub" id="calendar-sub">Commits on the default branch, last 12 months</p></div><button type="button" class="plain" data-table="calendar" aria-describedby="calendar-title" hidden></button></div>
+    <div id="calendar" class="scroll"></div>
+  </section>
+  <section class="card" aria-labelledby="repos-title">
+    <div class="card-head"><div><h2 id="repos-title">Repositories</h2><p class="sub">Pick one to see only its numbers</p></div>
+      <button type="button" class="plain" id="all-toggle"></button></div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Repositories table"><table id="repos"></table></div>
+  </section>
+  <section class="card" aria-labelledby="latest-title"><h2 id="latest-title">Latest</h2><p class="sub">New stars, forks and releases</p><ul id="latest" class="latest" role="list"></ul></section>
+</div>
 </main>
-<div id="tip" class="tip" hidden></div>
+<footer>
+  <p>Days are in UTC. GitHub publishes views and clones about a day late. Clones include bots and CI. Visitors are counted per day, so someone who comes back on another day counts again.</p>
+</footer>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" class="plain" id="close-settings">Done</button></div>
+  <p id="settings-error" class="error" role="alert" hidden></p>
+  <section aria-labelledby="account-title">
+    <h3 id="account-title">Account</h3>
+    <div id="account"></div>
+  </section>
+  <section aria-labelledby="picker-title">
+    <h3 id="picker-title">Repositories</h3>
+    <p class="sub">Switch on what you want to follow. Up to 8 get their own color, the rest share gray.</p>
+    <label for="find" class="label">Search your repositories or all of GitHub</label>
+    <input type="search" id="find" placeholder="Name, owner/name or a link" autocomplete="off" spellcheck="false">
+    <div id="picker"></div>
+  </section>
+  <section aria-labelledby="owners-title">
+    <h3 id="owners-title">Whole accounts</h3>
+    <p class="sub">Every public repository of these accounts is followed, new ones too. Forks and archived ones are left out.</p>
+    <ul id="owners" role="list"></ul>
+    <form id="add-owner"><label for="owner" class="label">Account or organization</label>
+      <div class="row"><input id="owner" autocomplete="off" spellcheck="false"><button class="button">Add</button></div></form>
+  </section>
+</dialog>
+<div id="tip" class="tip" aria-hidden="true" hidden></div>
+<div id="announcer" class="sr" aria-live="polite"></div>
 </body>
 </html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f9f9f9">
+<script src="static/theme.js"></script>
+<title>Admin · Repo stats</title>
+<link rel="icon" href="static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="static/icon-apple.png">
+<meta name="apple-mobile-web-app-title" content="Repo stats">
+<link rel="stylesheet" href="static/style.css">
+<script type="module" src="static/admin.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header class="top">
+  <h1>Admin</h1>
+  <div class="top-end">
+    <a class="plain" href=".">Back to my numbers</a>
+    <button id="theme" type="button" class="plain icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12h2.5M19 12h2.5M5.3 5.3l1.75 1.75M16.95 16.95l1.75 1.75M18.7 5.3l-1.75 1.75M7.05 16.95l-1.75 1.75"/></g></svg></button>
+  </div>
+</header>
+<main id="content" tabindex="-1">
+<p id="error" class="error" role="alert" hidden></p>
+<div id="main" hidden>
+  <dl class="tiles" id="tiles"></dl>
+  <section class="card" aria-labelledby="joined-title">
+    <div class="card-head"><div><h2 id="joined-title">New people</h2><p class="sub" id="joined-sub">Per day, last 60 days</p></div></div>
+    <div id="joined"></div>
+  </section>
+  <div class="grid">
+  <section class="card" aria-labelledby="followed-title">
+    <div class="card-head"><div><h2 id="followed-title">Most followed repositories</h2><p class="sub" id="followed-sub">Public ones only. Private repositories are counted, never named</p></div></div>
+    <div id="followed"></div>
+  </section>
+  <section class="card" aria-labelledby="totals-title">
+    <div class="card-head"><div><h2 id="totals-title">Saved numbers</h2><p class="sub" id="totals-sub">Over all accounts. A repository two people follow counts once</p></div></div>
+    <div id="totals"></div>
+  </section>
+  </div>
+  <section class="card" aria-labelledby="people-title">
+    <div class="card-head"><div><h2 id="people-title">People</h2><p class="sub" id="people-sub">Most recently seen first</p></div></div>
+    <div id="people"></div>
+  </section>
+  <section class="card" aria-labelledby="database-title">
+    <div class="card-head"><div><h2 id="database-title">Database</h2><p class="sub" id="database-sub"></p></div></div>
+    <div id="database"></div>
+  </section>
+  <section class="card" aria-labelledby="app-title">
+    <div class="card-head"><div><h2 id="app-title">GitHub App</h2><p class="sub">What people sign in through</p></div></div>
+    <div id="app" class="narrow"></div>
+  </section>
+  <p class="small" id="started"></p>
+</div>
+</main>
+<div id="tip" class="tip" aria-hidden="true" hidden></div>
+<div id="announcer" class="sr" aria-live="polite"></div>
+</body>
+</html>

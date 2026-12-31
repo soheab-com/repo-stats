@@ -1,93 +1,110 @@
-"""Live stats for my public GitHub repositories.
-
-There is no login here: Caddy checks who you are before a request gets this far.
-"""
-
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Any
 
 import httpx
-import uvicorn
-from litestar import Litestar, MediaType, Response, get, post
-from litestar.datastructures import State
-from litestar.exceptions import PermissionDeniedException
-from litestar.params import Parameter
-from litestar.response import ServerSentEvent
+from litestar import Litestar, Request, Response
+from litestar.channels import ChannelsPlugin
+from litestar.channels.backends.memory import MemoryChannelsBackend
+from litestar.config.csrf import CSRFConfig
+from litestar.datastructures import CacheControlHeader, ResponseHeader
+from litestar.di import Provide
+from litestar.middleware import DefineMiddleware
 from litestar.static_files import create_static_files_router  # pyright: ignore[reportUnknownVariableType]
 
-from .collector import Collector
-from .config import DATABASE, HOST, PORT, STATIC
-from .github import GitHub
-from .models import Dashboard
-from .store import Store
+from .db.store import Store
+from .errors import GitHubError, NotUsable
+from .github.registration import Registration
+from .settings import Settings
+from .tracking.accounts import Accounts
+from .web.admin import AdminController, visitor
+from .web.auth import AuthController, SessionMiddleware, provide_account
+from .web.following import FollowingController, delete_account
+from .web.pages import STATIC, index, service_worker
+from .web.setup import AppController
+from .web.stats import StatsController
 
 
-@asynccontextmanager
-async def lifespan(app: Litestar) -> AsyncGenerator[None]:
-    store = Store(DATABASE)
-    headers = {"User-Agent": "repo-stats", "Accept": "application/vnd.github+json"}
-    async with httpx.AsyncClient(base_url="https://api.github.com", headers=headers, timeout=30) as client:
-        collector = Collector(GitHub(client), store)
-        app.state.collector = collector
-        task = asyncio.create_task(collector.run())
-        try:
-            yield
-        finally:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-            store.close()
+def github_error(_: Request[Any, Any, Any], exc: GitHubError) -> Response[dict[str, str]]:
+    return Response({"detail": str(exc)}, status_code=429 if exc.status == 429 else 502)
 
 
-@get("/api/stats")
-async def stats(state: State) -> Dashboard:
-    collector: Collector = state.collector
-    return collector.dashboard()
+def not_usable(_: Request[Any, Any, Any], exc: NotUsable) -> Response[dict[str, str]]:
+    return Response({"detail": str(exc)}, status_code=400)
 
 
-@get("/api/live")
-async def live(state: State) -> ServerSentEvent:
-    collector: Collector = state.collector
-    return ServerSentEvent(collector.listen())
-
-
-@post("/api/refresh", status_code=202)
-async def refresh(
-    state: State, x_repo_stats: Annotated[str | None, Parameter(header="X-Repo-Stats")] = None
-) -> dict[str, bool]:
-    # A form on another site can't send this header.
-    if x_repo_stats != "1":
-        raise PermissionDeniedException("Missing X-Repo-Stats header")
-    collector: Collector = state.collector
-    return {"started": collector.refresh()}
-
-
-@get("/", media_type=MediaType.HTML, include_in_schema=False)
-async def index() -> Response[bytes]:
-    csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
-    return Response(
-        (STATIC / "index.html").read_bytes(), media_type=MediaType.HTML, headers={"Content-Security-Policy": csp}
+def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> Litestar:
+    """Build the app. Tests pass a transport that leads to a made-up GitHub."""
+    channels = ChannelsPlugin(
+        MemoryChannelsBackend(),
+        arbitrary_channels_allowed=True,
+        subscriber_max_backlog=8,
+        subscriber_backlog_strategy="dropleft",
     )
 
+    @asynccontextmanager
+    async def lifespan(app: Litestar) -> AsyncGenerator[None]:
+        store = Store(settings.dsn, settings.secret_key)
+        await store.prepare()
+        headers = {"User-Agent": "repo-stats", "Accept": "application/vnd.github+json"}
+        async with httpx.AsyncClient(
+            base_url=settings.github.api_url, headers=headers, timeout=30, transport=transport
+        ) as http:
+            registration = Registration(settings, store, http)
+            await registration.load()
+            accounts = Accounts(lambda: registration.app, store, http, channels)
+            app.state.accounts, app.state.http, app.state.settings = accounts, http, settings
+            app.state.registration = registration
+            await accounts.start()
+            try:
+                yield
+            finally:
+                await accounts.stop()
+                await store.close()
 
-app = Litestar(
-    [index, stats, live, refresh, create_static_files_router(path="/static", directories=[STATIC])],
-    lifespan=[lifespan],
-    openapi_config=None,
-)
-
-
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    uvicorn.run(app, host=HOST, port=PORT, access_log=False, timeout_graceful_shutdown=2)
-
-
-if __name__ == "__main__":
-    main()
+    app = Litestar(
+        [
+            index,
+            service_worker,
+            AuthController,
+            StatsController,
+            FollowingController,
+            AdminController,
+            AppController,
+            visitor,
+            delete_account,
+            create_static_files_router(
+                path="/static",
+                directories=[STATIC],
+                opt={"exclude_from_auth": True},
+                cache_control=CacheControlHeader(no_cache=True),
+            ),
+        ],
+        lifespan=[lifespan],
+        plugins=[channels],
+        middleware=[DefineMiddleware(SessionMiddleware)],
+        csrf_config=CSRFConfig(
+            secret=settings.secret_key,
+            cookie_name="repo_stats_csrf",
+            cookie_path=settings.cookie_path,
+            cookie_secure=settings.secure,
+        ),
+        dependencies={
+            "account": Provide(provide_account),
+            "accounts": Provide(lambda: app.state.accounts, sync_to_thread=False),
+            "http": Provide(lambda: app.state.http, sync_to_thread=False),
+            "registration": Provide(lambda: app.state.registration, sync_to_thread=False),
+            "settings": Provide(lambda: settings, sync_to_thread=False),
+        },
+        exception_handlers={GitHubError: github_error, NotUsable: not_usable},
+        response_headers=[
+            ResponseHeader(name="Cache-Control", value="no-cache"),
+            ResponseHeader(name="Referrer-Policy", value="same-origin"),
+            ResponseHeader(name="X-Content-Type-Options", value="nosniff"),
+        ],
+        openapi_config=None,
+        logging_config=None,
+    )
+    return app
