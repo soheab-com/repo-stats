@@ -243,3 +243,13 @@ async def test_logs(new_site: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     assert fields["Not found"] == "`testserver.local/wp-login.php`: 1"
     assert "private" not in str(visits)
     assert "127.0.0.1" not in str(visits)
+
+
+async def test_scripts_have_an_address_of_their_own_per_version(site: Client) -> None:
+    script = (await site.get("/")).text.split('type="module" src="')[1].split('"')[0]
+    answer = await site.get(f"/{script}")
+    assert "immutable" in answer.headers["cache-control"]
+    old = await site.get("/assets/older/main.js")
+    assert old.text == answer.text
+    assert old.headers["cache-control"] == "no-cache"
+    assert (await site.get("/assets/older/index.html")).status_code == 404

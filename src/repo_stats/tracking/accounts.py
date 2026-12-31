@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import random
 import time
@@ -132,8 +131,8 @@ class Accounts:
     async def _stop(account: Account) -> None:
         if account.task:
             account.task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await account.task
+            # An update that finishes right now can't tell anyone anymore, which is fine.
+            await asyncio.gather(account.task, return_exceptions=True)
 
 
 async def _forget(_: Pair) -> None:

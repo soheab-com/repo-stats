@@ -5,12 +5,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from litestar import Controller, Request, get
+from litestar import Controller, Request, Response, get
 from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency
 from litestar.exceptions import NotFoundException
 from litestar.handlers import BaseRouteHandler
-from litestar.response import File
 from msgspec import structs
 
 from ..db.overview import overview
@@ -40,7 +39,7 @@ class AdminController(Controller):
     guards = [admins_only]  # noqa: RUF012
 
     @get("/admin", response_headers=[CSP])
-    async def admin_page(self, request: Request[Any, Any, Any], logs: NamedDependency[Logs]) -> File:
+    async def admin_page(self, request: Request[Any, Any, Any], logs: NamedDependency[Logs]) -> Response[str]:
         logs.visit(request, request.user and request.user.id)
         return page("admin.html")
 

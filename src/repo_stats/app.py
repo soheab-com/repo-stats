@@ -25,7 +25,7 @@ from .tracking.accounts import Accounts
 from .web.admin import AdminController, visitor
 from .web.auth import AuthController, SessionMiddleware, provide_account
 from .web.following import FollowingController, delete_account
-from .web.pages import STATIC, index, service_worker
+from .web.pages import STATIC, asset, index, service_worker
 from .web.setup import AppController, LogsController
 from .web.stats import StatsController
 
@@ -87,6 +87,7 @@ def create_app(settings: Settings, transport: httpx.AsyncBaseTransport | None = 
     app = Litestar(
         [
             index,
+            asset,
             service_worker,
             AuthController,
             StatsController,
