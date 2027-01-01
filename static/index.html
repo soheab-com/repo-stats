@@ -85,9 +85,13 @@
     <div id="calendar" class="scroll"></div>
   </section>
   <section class="card" aria-labelledby="repos-title">
-    <div class="card-head"><div><h2 id="repos-title">Repositories</h2><p class="sub">Pick one to see only its numbers</p></div>
+    <div class="card-head"><div><h2 id="repos-title">Repositories</h2><p class="sub" id="repos-sub"></p></div>
       <button type="button" class="plain" id="all-toggle"></button></div>
-    <div class="scroll" tabindex="0" role="region" aria-label="Repositories table"><table id="repos"></table></div>
+    <div class="switch"><div class="segments" id="views" role="group" aria-label="Show as"></div>
+      <div class="sort" id="sorting"><label for="sort">Sort by</label><select id="sort"></select><button type="button" class="button" id="sort-way"></button></div></div>
+    <ul id="ranking" class="rows" role="list"></ul>
+    <ul id="list" class="rows" role="list"></ul>
+    <div class="scroll" id="repos-scroll" tabindex="0" role="region" aria-label="Repositories table"><table id="repos"></table></div>
   </section>
   <section class="card" aria-labelledby="latest-title"><h2 id="latest-title">Latest</h2><p class="sub">New stars, forks and releases</p><ul id="latest" class="latest" role="list"></ul></section>
 </div>

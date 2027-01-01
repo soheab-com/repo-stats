@@ -169,10 +169,10 @@ export function bars(box, rows, empty) {
   })));
 }
 
-export function spark(values) {
+export function spark(values, color = 'var(--s1)') {
   const top = Math.max(1, ...values), step = 100 / values.length;
   return svg('svg', { viewBox: '0 0 100 26', preserveAspectRatio: 'none', 'aria-hidden': true }, ...values.map((v, i) =>
-    svg('rect', { x: i * step, width: step * .72, y: 26 - Math.max(1, 25 * v / top), height: Math.max(1, 25 * v / top), fill: v ? 'var(--s1)' : 'var(--axis)' })));
+    svg('rect', { x: i * step, width: step * .72, y: 26 - Math.max(1, 25 * v / top), height: Math.max(1, 25 * v / top), fill: v ? color : 'var(--axis)' })));
 }
 
 /* head: ['Day', …], rows: [['Mon 1 Jan', 3, …], …]. The first column names the row. */
